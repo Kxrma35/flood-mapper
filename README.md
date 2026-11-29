@@ -33,7 +33,7 @@ FloodSafe addresses this with four connected features:
 - **AI flood assistant.** A conversational interface lets a resident ask plain-language questions ("Is it safe to drive to JKIA now?") and receive a concise, practical answer grounded in live weather data and known flood-prone areas.
 - **Flood-aware route check.** Pick a start (or use your location) and a destination from place suggestions as you type, and get a real road route from OpenRouteService, by car or on foot, with turn-by-turn directions. FloodSafe checks which flood zones the route passes through, and if any of them is at flood risk right now it also finds a safer route that avoids them and shows both.
 
-All four features run live against real weather data from the Open-Meteo API, with no manual data entry required by the user.
+All four features run live against real weather data from the Open-Meteo API, with no manual data entry required by the user. The browser fetches the weather from Open-Meteo itself and sends it to the backend for the model and the chat (see [Weather](#weather-fetched-by-the-browser)).
 
 ---
 
@@ -50,13 +50,12 @@ The system has four independent parts that communicate over HTTP:
                          │   - AI chat panel         │
                          │   - Rain indicator        │
                          └────────────┬─────────────┘
-                                      │ HTTP (fetch/axios)
-                                      ▼
+                                      │ HTTP (fetch/axios)      (the browser also asks
+                                      ▼                          Open-Meteo for weather)
                          ┌─────────────────────────┐
                          │   Express Backend         │
                          │   (Node.js, port 3001)    │
                          │                           │
-                         │   /api/weather  ─────────┼──► Open-Meteo API
                          │   /api/ask      ─────────┼──► OpenAI API
                          │   /api/route    ─────────┼──► OpenRouteService
                          │   /api/places   ─────────┼──► OpenRouteService
@@ -87,7 +86,9 @@ flood-mapper/
 │   ├── src/
 │   │   ├── App.jsx           Top-level layout, state, route/zone logic
 │   │   ├── alerts.js         Builds the alert ticker from live weather, model and zone data
-│   │   ├── useLiveData.js    Polls the backend's live data (weather, predictions, flood records)
+│   │   ├── weather.js        Fetches Open-Meteo forecasts in the browser and summarises central Nairobi
+│   │   ├── useLiveWeather.js Polls that weather and the backend's per-area reports
+│   │   ├── useLiveData.js    Polls other backend data (the flood records)
 │   │   ├── floodRecords.js   Wording for recorded floods and the 2024 satellite figures
 │   │   ├── zoneStyle.js      Zone colours for the map, panel and route check
 │   │   ├── analytics.js      Anonymous visit counts (Cloudflare), when a token is set
@@ -110,14 +111,14 @@ flood-mapper/
 ├── backend/                   Express API (Node.js)
 │   ├── index.js               Server entry point, route mounting, CORS
 │   ├── routes/
-│   │   ├── weather.js          Fetches and processes Open-Meteo data
-│   │   ├── ask.js              Forwards questions to OpenAI with live conditions
+│   │   ├── ask.js              Forwards questions to OpenAI with conditions from the sent forecast
 │   │   ├── route.js            Validates route requests and calls OpenRouteService
 │   │   ├── places.js           Place suggestions for the route boxes
 │   │   ├── records.js          Serves the real flood records
-│   │   └── predict.js          Builds zone+weather payload, calls ML service
+│   │   └── predict.js          Turns the sent forecasts into per-zone reports, calls ML service
 │   ├── lib/
-│   │   ├── open-meteo.js       Hourly Nairobi weather, matched to Nairobi time
+│   │   ├── open-meteo.js       Finds the current hour and rain totals in a forecast
+│   │   ├── forecast-input.js   Checks the weather readings the browser sends
 │   │   ├── model-features.js   The 19 model inputs, built from live weather
 │   │   ├── conditions.js       Live rain, forecast and model estimate for the AI chat
 │   │   ├── ors.js              OpenRouteService place search and routing
@@ -157,14 +158,23 @@ The frontend never hardcodes the backend URL. It reads `VITE_API_URL` from `fron
 
 ```js
 const API = import.meta.env.VITE_API_URL || '';
-fetch(`${API}/api/weather`)
+fetch(`${API}/api/predict`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ forecasts, zones }) })
 ```
 
 This is what allows the same frontend code to point at `localhost:3001` during development and at a real deployed backend URL in production, by changing only the `.env` value.
 
+### Weather, fetched by the browser
+
+The browser (`frontend/src/weather.js`) asks Open-Meteo for central Nairobi and for each forecast grid point the areas fall in (`weather_cell` in the map file: the 42 areas share 11), once every 5 minutes. It then posts those readings to `/api/predict`, and sends central Nairobi's with each chat question.
+
+This is because hosting servers share outgoing addresses, and Open-Meteo's free plan limits requests per address: on Render, the backend was refused with `429 Too Many Requests`. Each visitor now uses their own allowance, about 12 locations per refresh.
+
+The backend checks what it receives (`backend/lib/forecast-input.js`): only Open-Meteo's fields, in possible ranges, at most 60 locations. It takes the current hour from its own clock, so old readings count as unknown rather than current. Anyone sending made-up readings only changes the answers they get back.
+
 ### Backend to ML Service
 
-The backend's `/api/predict` route does the work of assembling live weather data into the exact shape the model expects, then forwards it:
+The backend's `/api/predict` route (POST `{ forecasts, zones: { name: index } }`, 30 requests per minute per IP) turns each zone's forecast into the exact shape the model expects, then forwards it:
 
 ```js
 const mlRes = await axios.post(`${ML_URL}/predict`, { zones });
@@ -174,7 +184,7 @@ const mlRes = await axios.post(`${ML_URL}/predict`, { zones });
 
 ### Backend to OpenAI
 
-`/api/ask` gives the model a system prompt listing flood-prone areas. The list comes from `backend/data/your-flood-data.csv` when that file exists; otherwise it uses the same flood areas as the map, with each area's evidence, modelled flooding and recorded floods, and tells the model that no area has a risk level or threshold to quote. With each question the backend adds live conditions it fetches itself: rain now, over 3 hours, 24 hours and 3 days (each shown against the threshold in `backend/data/flood-rule.json`, the same rule the model is trained on), the next 5 hours of forecast, and the flood model's estimate. The prompt tells the model to use only that data, never to invent road closures, river levels or official warnings, and to send anyone in danger to 999 or 112 and official alerts. Its risk level is the flood model's level (UNKNOWN when the model is unavailable), and it describes rain only against those thresholds, so light rain is never called "significant". When the level is LOW it says so, never calls a trip "safe", and adds that the model has missed most recorded floods. The API key never reaches the browser.
+`/api/ask` gives the model a system prompt listing flood-prone areas. The list comes from `backend/data/your-flood-data.csv` when that file exists; otherwise it uses the same flood areas as the map, with each area's evidence, modelled flooding and recorded floods, and tells the model that no area has a risk level or threshold to quote. With each question the app sends central Nairobi's latest forecast, and the backend turns it into live conditions: rain now, over 3 hours, 24 hours and 3 days (each shown against the threshold in `backend/data/flood-rule.json`, the same rule the model is trained on), the next 5 hours of forecast, and the flood model's estimate. The prompt tells the model to use only that data, never to invent road closures, river levels or official warnings, and to send anyone in danger to 999 or 112 and official alerts. Its risk level is the flood model's level (UNKNOWN when the model is unavailable), and it describes rain only against those thresholds, so light rain is never called "significant". When the level is LOW it says so, never calls a trip "safe", and adds that the model has missed most recorded floods. The API key never reaches the browser.
 
 ### The ML Service Itself
 
@@ -411,11 +421,11 @@ This project has three independently deployable parts. Each can be deployed to a
 3. **Cloudflare, visitor counts (optional).** In the Cloudflare dashboard, open **Web Analytics → Add a site**, enter the site's address from step 2, and choose the JavaScript snippet (the site isn't served through Cloudflare). Copy the `token` value from the snippet into Appwrite as `VITE_CF_ANALYTICS_TOKEN`, and redeploy. The app adds Cloudflare's script itself, only in the built site and only when the token is set. Cloudflare then shows visits and page views per day, with countries and devices. It doesn't use cookies or collect visitors' personal data, according to Cloudflare, so no cookie banner is needed. The app's map legend says visits are counted anonymously.
 4. **Connect them.** In Render, open `floodsafe-backend` → **Environment**, set `FRONTEND_URL` to the site's address from step 2, and save. Render redeploys it. Until this is set, the backend refuses the website's requests (CORS). To allow more than one site, for example while moving hosts, separate the addresses with commas.
 
-To check the website reached the backend, open it and wait a minute (the servers may be waking): the ticker should show rain readings, not "Live weather is unavailable". If it stays unavailable, check in the browser's developer tools that requests go to your backend's address. Requests going to the website's own `/api/...` mean `VITE_API_URL` wasn't set when the site was built.
+To check the website reached the backend, open it and wait a minute (the servers may be waking): the flood areas' panels should show "Rain here now" and a model probability, not "unknown". If they stay unknown, check in the browser's developer tools that requests go to your backend's address. Requests going to the website's own `/api/...` mean `VITE_API_URL` wasn't set when the site was built.
 
 What to expect on the free plans:
 
-- **Sleeping servers.** Render's free servers sleep after 15 minutes without traffic and take about a minute to wake. The first visit after a quiet spell shows "unavailable" briefly: the app retries every 30 seconds, and the backend wakes the model service as soon as it wakes itself.
+- **Sleeping servers.** Render's free servers sleep after 15 minutes without traffic and take about a minute to wake. The first visit after a quiet spell shows area risk as unavailable briefly: the app retries every 30 seconds, and the backend wakes the model service as soon as it wakes itself.
 - **Monthly hours.** Render gives 750 free hours a month per workspace, shared by both servers. That's enough because they sleep when nobody is using the site; two servers busy around the clock would use about 1,490.
 - **Appwrite student plan.** Appwrite's Education plan (through the GitHub Student Developer Pack) covers 2 projects with Pro-level limits; Appwrite's pages disagree on whether it lasts six months or until you graduate, so check the date on your account.
 - **Costs and quotas.** Every chat question costs OpenAI usage, and OpenRouteService has daily quotas. Both are rate-limited per visitor (see Known Limitations).
@@ -510,7 +520,7 @@ Many free tiers (Render's free Web Services in particular) spin the service down
 - **Flood areas have no risk level or rain threshold.** No source gives them (see [Flood Areas and Records](#flood-areas-and-records)), so alerts and the safer route depend on the flood model alone. If you have an area dataset of your own with levels and thresholds, put it at `backend/data/your-flood-data.csv` (columns `area_name`, `latitude`, `longitude`, `flood_frequency` or `flood_score`, `rain_threshold_mm`, `notes`). The AI chat reads it on startup, and `node backend/convert-csv.js` generates the map's `frontend/public/flood-zones.geojson` from it. Both read it through `backend/lib/dataset.js`, so they agree: a row with no recognisable level is shown as unknown, a missing threshold is shown as not recorded (never guessed), and rows without valid coordinates are left off the map. This replaces the flood areas on the map and in the chat; `python ml/build_flood_data.py` brings them back.
 - **Routes are OpenStreetMap-based, without live traffic.** Travel times are estimates from road speeds, not live conditions, unlike Uber or Google Maps. Pick places from the suggestions: typed text that isn't picked falls back to the single best match, which for names like "JKIA" or "Buruburu" is often the wrong place (the result says so). Place points come from OpenStreetMap and can be a little off (the airport's point is at the edge of the airport, not the terminal). Each suggestion lookup uses two OpenRouteService geocoding calls; results are cached for 24 hours and `/api/places` allows 60 lookups per minute per IP. OpenRouteService's free plan has daily quotas, and `/api/route` allows 20 checks per minute per IP.
 - **The safer route is only as good as the zone data.** It avoids areas at risk right now (the model rates them HIGH, or rain is above their threshold), and only the 42 flood areas, which are not every place that floods. A zone containing your start or destination can't be avoided, so the app warns about it instead.
-- **Limited abuse protection.** `/api/ask` allows 10 questions per minute per IP address, and the backend shares one Open-Meteo response across all routes for 5 minutes. There is no authentication. People behind one shared IP (common on mobile networks) share the chat limit, and a determined client with many IPs can still drive OpenAI costs, so watch usage before a public launch. The limit counters and the weather cache live in memory in each backend process; if you run several instances, each keeps its own, and a shared store such as Redis would be needed to enforce one limit across them.
+- **Limited abuse protection.** `/api/ask` allows 10 questions per minute per IP address, `/api/predict` 30 readings per minute per IP. There is no authentication. People behind one shared IP (common on mobile networks) share the chat limit, and a determined client with many IPs can still drive OpenAI costs, so watch usage before a public launch. The limit counters live in memory in each backend process; if you run several instances, each keeps its own, and a shared store such as Redis would be needed to enforce one limit across them.
 
 ---
 

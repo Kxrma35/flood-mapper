@@ -1,6 +1,6 @@
 const axios = require('axios');
 const FLOOD_RULE = require('../data/flood-rule.json');
-const { fetchNairobiHourly, rainOverLast } = require('./open-meteo');
+const { atCurrentHour, rainOverLast } = require('./open-meteo');
 const { modelFeatures } = require('./model-features');
 
 const ML_URL = process.env.ML_URL || 'http://localhost:5001';
@@ -22,8 +22,10 @@ async function modelEstimate(features) {
   }
 }
 
-async function currentConditions() {
-  const { hourly, index, currentTime } = await fetchNairobiHourly();
+// From central Nairobi's Open-Meteo forecast, as fetched by the browser and checked by
+// lib/forecast-input.js.
+async function currentConditions(forecast) {
+  const { hourly, index, currentTime } = atCurrentHour(forecast);
   const features = modelFeatures(hourly, index, currentTime);
 
   return {

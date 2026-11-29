@@ -52,6 +52,7 @@ DESINVENTAR_ZIP = "https://www.desinventar.net/DesInventar/download/DI_export_ke
 UNOSAT_ZIP = "https://unosat.org/static/unosat_filesystem/3834/FL20240426KEN_gdb.zip"
 HAZARD_CSV = "https://zenodo.org/records/18659986/files/FloodHazard_Nairobi.csv?download=1"
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 
 RADIUS_M = 1000  # an area is the land within this distance of its OpenStreetMap point
 
@@ -324,6 +325,20 @@ def hazard_png(cells, path):
     return [[round(south, 6), round(west, 6)], [round(north, 6), round(east, 6)]]
 
 
+def forecast_cells(areas):
+    """The Open-Meteo forecast grid point each area falls in. The browser asks once per point
+    instead of once per area, which keeps each visitor well inside Open-Meteo's free limits."""
+    query = urllib.parse.urlencode({
+        "latitude": ",".join(str(a["latitude"]) for a in areas),
+        "longitude": ",".join(str(a["longitude"]) for a in areas),
+        "hourly": "precipitation",
+        "forecast_days": 1,
+    })
+    data = json.loads(fetch(f"{FORECAST_URL}?{query}"))
+    data = data if isinstance(data, list) else [data]
+    return [[round(d["latitude"], 5), round(d["longitude"], 5)] for d in data]
+
+
 def write_json(path, data, indent=1):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp_path = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".tmp")
@@ -369,6 +384,8 @@ def main():
             areas.append({**place, "evidence": evidence, "hazard": hazard_near(cells, place)})
             satellite[place["name"]] = seen
     areas.sort(key=lambda a: a["name"])
+    for area, cell in zip(areas, forecast_cells(areas)):
+        area["weather_cell"] = cell
     city = {"wet_pct": round(100 * (cells.flood_hazard >= 1).mean(), 1),
             "deep_pct": round(100 * (cells.flood_hazard == 2).mean(), 1)}
 
@@ -394,7 +411,8 @@ def main():
         "features": [{
             "type": "Feature",
             "properties": {"name": a["name"], "risk": "documented", "rain_threshold": None,
-                           "evidence": a["evidence"], "hazard": a["hazard"], "osm": a["osm"]},
+                           "evidence": a["evidence"], "hazard": a["hazard"], "osm": a["osm"],
+                           "weather_cell": a["weather_cell"]},
             "geometry": shapely.geometry.mapping(shapely.set_precision(circle(a["latitude"], a["longitude"]), 1e-5)),
         } for a in areas],
     }, indent=None)
