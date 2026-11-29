@@ -13,6 +13,8 @@ import HazardToggle from './components/HazardToggle';
 import { isZoneAtRiskNow, isZoneRiskKnown, zoneRainNow } from './risk';
 import { buildAlerts } from './alerts';
 import { useLiveData } from './useLiveData';
+import { useLiveWeather } from './useLiveWeather';
+import { zoneCenter } from './geometry';
 import { formatReading } from './format';
 import { AT_RISK_COLOR, LEVELS, ZONE_COLORS, hasRiskLevels, zoneColor } from './zoneStyle';
 
@@ -42,13 +44,19 @@ export default function App() {
   const [time, setTime] = useState(new Date());
   const [activeTab, setActiveTab] = useState('route'); // 'route' | 'chat'
 
-  const { data: weather, error: weatherError } = useLiveData(`${API}/api/weather`, REFRESH_MS);
-  // One report per zone from its own weather; null until the first answer arrives.
-  const { data: predictionData, error: predictionError } = useLiveData(`${API}/api/predict`, REFRESH_MS);
-  const zoneReports = useMemo(
-    () => (Array.isArray(predictionData) ? predictionData : predictionError ? [] : null),
-    [predictionData, predictionError],
-  );
+  // Where to read each zone's weather: its Open-Meteo grid point when the data build recorded
+  // one, otherwise the middle of its shape.
+  // Null while the areas load; empty if they can't be loaded, so central weather still shows.
+  const weatherZones = useMemo(() => {
+    if (!floodZones) return zonesError ? [] : null;
+    return floodZones.features.flatMap(f => {
+      const center = zoneCenter(f.geometry);
+      const point = f.properties.weather_cell ?? (center && [center[1], center[0]]);
+      return point ? [{ name: f.properties.name, point }] : [];
+    });
+  }, [floodZones, zonesError]);
+  // Central weather, plus one report per zone from its own weather (null until the first answer).
+  const { weather, weatherError, reports: zoneReports, central: centralForecast } = useLiveWeather(API, weatherZones, REFRESH_MS);
   const reports = useMemo(() => zoneReports ?? [], [zoneReports]);
   const { data: floodRecords, error: floodRecordsError } = useLiveData(`${API}/api/records`, RECORDS_REFRESH_MS);
 
@@ -249,7 +257,7 @@ export default function App() {
                     </span>
                   )}
                 </div>
-                <AIChatPanel origin={chatTrip.origin} destination={chatTrip.destination} />
+                <AIChatPanel origin={chatTrip.origin} destination={chatTrip.destination} weather={centralForecast} />
             </div>
 
           </div>

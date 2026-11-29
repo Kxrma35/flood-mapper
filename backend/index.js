@@ -5,7 +5,6 @@ const axios   = require('axios');
 
 const app = express();   // ← must come FIRST
 
-const weatherRoute = require('./routes/weather');
 const askRoute     = require('./routes/ask');
 const predictRoute = require('./routes/predict');
 const routeRoute   = require('./routes/route');
@@ -21,9 +20,9 @@ const allowedOrigins = ['http://localhost:5173', ...(process.env.FRONTEND_URL ||
   .map(origin => origin.trim().replace(/\/$/, ''))
   .filter(Boolean);
 app.use(cors({ origin: allowedOrigins }));
-app.use(express.json());
+// Weather readings from the browser are the largest bodies (about 80 KB for a dozen locations).
+app.use(express.json({ limit: '300kb' }));
 
-app.use('/api/weather', weatherRoute);
 app.use('/api/ask',     askRoute);
 app.use('/api/predict', predictRoute);
 app.use('/api/route',   routeRoute);

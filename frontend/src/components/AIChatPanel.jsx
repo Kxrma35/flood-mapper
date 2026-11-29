@@ -1,5 +1,6 @@
 // AIChatPanel.jsx
-// AI chat interface. Sends questions to /api/ask; the server adds the live conditions.
+// AI chat interface. Sends questions to /api/ask with central Nairobi's latest forecast (fetched
+// by the browser); the server turns it into live conditions for the answer.
 // Suggestions are pre-loaded; user can also type free-form questions.
 
 import { useState, useRef, useEffect } from 'react';
@@ -15,7 +16,7 @@ const SUGGESTIONS = [
   'Should I avoid Kibera right now?',
 ];
 
-export default function AIChatPanel({ origin, destination }) {
+export default function AIChatPanel({ origin, destination, weather }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -32,7 +33,7 @@ export default function AIChatPanel({ origin, destination }) {
     setInput('');
 
     try {
-      const { data } = await axios.post(`${API}/api/ask`, { question, origin, destination });
+      const { data } = await axios.post(`${API}/api/ask`, { question, origin, destination, weather });
       setMessages(prev => [...prev, { role: 'ai', text: data.answer }]);
     } catch (err) {
       setMessages(prev => [...prev, {

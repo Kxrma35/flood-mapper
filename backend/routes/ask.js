@@ -3,6 +3,7 @@ const OpenAI    = require('openai');
 const rateLimit = require('express-rate-limit');
 const { buildSystemPrompt } = require('../load-flood-data');
 const { currentConditions, describeConditions } = require('../lib/conditions');
+const { readForecast } = require('../lib/forecast-input');
 const router    = express.Router();
 
 const QUESTIONS_PER_MINUTE = 10;
@@ -30,9 +31,11 @@ router.post('/', askLimiter, async (req, res) => {
   if (!question) return res.status(400).json({ error: 'question is required' });
   if (!openai) return res.status(503).json({ error: 'The AI assistant is not set up on this server yet.' });
 
+  // Central Nairobi's forecast, fetched by the browser from Open-Meteo.
   let conditions;
   try {
-    conditions = describeConditions(await currentConditions());
+    if (!req.body?.weather) throw new Error('no weather readings were sent');
+    conditions = describeConditions(await currentConditions(readForecast(req.body.weather)));
   } catch (err) {
     console.warn('Live conditions unavailable for chat:', err.message);
     conditions = 'Live conditions: unavailable (weather data could not be loaded).';
