@@ -358,6 +358,14 @@ VITE_CF_ANALYTICS_TOKEN=your-cloudflare-web-analytics-token
 
 The token is in every page's HTML, so it is public too. Without it, and always in local development, no visits are counted.
 
+Recommended for a deployed site on Render's free plan, the model service's address:
+
+```
+VITE_ML_URL=https://your-model-service.onrender.com
+```
+
+Free Render servers sleep after 15 idle minutes, and a sleeping model service isn't woken by the backend's requests (they fail within a second), only by requests from outside Render. With this set, each visitor's browser asks the model service's `/health` when the page opens, and again whenever the backend's reports come back without model estimates; the app then retries every 30 seconds, up to 6 times. Without it, area risk can stay "unknown" after a quiet spell until something else wakes the model service. The address is public anyway, so it isn't a secret.
+
 **Important:** Vite only reads `.env` files when its dev server starts. If you create or edit this file while `npm run dev` is already running, stop the process (Ctrl+C) and start it again — a hot reload alone will not pick up the change.
 
 Neither `.env` file should be committed to version control. Both should be listed in `.gitignore`.
@@ -405,7 +413,7 @@ This project has three independently deployable parts. Each can be deployed to a
 `render.yaml` defines the two servers for Render. The website is a static build that any static host can serve; these steps use Appwrite Sites, which comes with the GitHub Student Developer Pack. You need a Render account, an Appwrite account, your OpenRouteService key and an OpenAI key, plus a Cloudflare account if you want visitor counts. Keys go only into the hosts' dashboards, never into the repo.
 
 1. **Render, the two servers.** In Render, choose **New → Blueprint** and pick this repository. Render reads `render.yaml` and lists `floodsafe-ml` and `floodsafe-backend`. It asks for four values:
-   - `ML_URL`: `https://floodsafe-ml.onrender.com`. If Render gives the model service a different address, use that one.
+   - `ML_URL`: the model service's address, shown on its page in Render. It is `https://floodsafe-ml.onrender.com` only if that name was free; otherwise Render adds a suffix (for example `https://floodsafe-ml-ab12.onrender.com`), and the plain address belongs to someone else.
    - `ORS_API_KEY` and `OPENAI_API_KEY`: your keys.
    - `FRONTEND_URL`: leave it for now (step 4).
 
@@ -417,7 +425,7 @@ This project has three independently deployable parts. Each can be deployed to a
    - Build command: `npm run build`
    - Output directory: `./frontend/dist`
 
-   Under **Environment variables**, add `VITE_API_URL` with the backend's address, for example `https://floodsafe-backend.onrender.com`. Optionally add `VITE_CARTO_KEY` (see above) and `VITE_CF_ANALYTICS_TOKEN` (step 3). These are read when the site is built, so redeploy after changing one. Deploy, and note the site's address (for example `https://<id>.appwrite.network`, or a custom domain).
+   Under **Environment variables**, add `VITE_API_URL` with the backend's address, for example `https://floodsafe-backend.onrender.com`, and `VITE_ML_URL` with the model service's address (the same as the backend's `ML_URL`; see above for why). Optionally add `VITE_CARTO_KEY` (see above) and `VITE_CF_ANALYTICS_TOKEN` (step 3). These are read when the site is built, so redeploy after changing one. Deploy, and note the site's address (for example `https://<id>.appwrite.network`, or a custom domain).
 3. **Cloudflare, visitor counts (optional).** In the Cloudflare dashboard, open **Web Analytics → Add a site**, enter the site's address from step 2, and choose the JavaScript snippet (the site isn't served through Cloudflare). Copy the `token` value from the snippet into Appwrite as `VITE_CF_ANALYTICS_TOKEN`, and redeploy. The app adds Cloudflare's script itself, only in the built site and only when the token is set. Cloudflare then shows visits and page views per day, with countries and devices. It doesn't use cookies or collect visitors' personal data, according to Cloudflare, so no cookie banner is needed. The app's map legend says visits are counted anonymously.
 4. **Connect them.** In Render, open `floodsafe-backend` → **Environment**, set `FRONTEND_URL` to the site's address from step 2, and save. Render redeploys it. Until this is set, the backend refuses the website's requests (CORS). To allow more than one site, for example while moving hosts, separate the addresses with commas.
 
@@ -425,7 +433,7 @@ To check the website reached the backend, open it and wait a minute (the servers
 
 What to expect on the free plans:
 
-- **Sleeping servers.** Render's free servers sleep after 15 minutes without traffic and take about a minute to wake. The first visit after a quiet spell shows area risk as unavailable briefly: the app retries every 30 seconds, and the backend wakes the model service as soon as it wakes itself.
+- **Sleeping servers.** Render's free servers sleep after 15 minutes without traffic and take about a minute to wake. The first visit after a quiet spell shows area risk as unavailable briefly: the browser wakes the model service (`VITE_ML_URL`), since the backend's requests can't, and the app retries every 30 seconds.
 - **Monthly hours.** Render gives 750 free hours a month per workspace, shared by both servers. That's enough because they sleep when nobody is using the site; two servers busy around the clock would use about 1,490.
 - **Appwrite student plan.** Appwrite's Education plan (through the GitHub Student Developer Pack) covers 2 projects with Pro-level limits; Appwrite's pages disagree on whether it lasts six months or until you graduate, so check the date on your account.
 - **Costs and quotas.** Every chat question costs OpenAI usage, and OpenRouteService has daily quotas. Both are rate-limited per visitor (see Known Limitations).
@@ -488,11 +496,12 @@ TRUST_PROXY=1
 
 ```
 VITE_API_URL=https://your-backend.onrender.com
+VITE_ML_URL=https://your-model-service.onrender.com
 VITE_CARTO_KEY=your-carto-basemaps-key
 VITE_CF_ANALYTICS_TOKEN=your-cloudflare-web-analytics-token
 ```
 
-`VITE_API_URL` must point to the deployed backend URL, not `localhost`. `VITE_CARTO_KEY` is optional but recommended for a public deployment (see above). `VITE_CF_ANALYTICS_TOKEN` is optional and turns on visitor counts.
+`VITE_API_URL` must point to the deployed backend URL, not `localhost`. `VITE_ML_URL` lets visitors' browsers wake a sleeping model service (see above). `VITE_CARTO_KEY` is optional but recommended for a public deployment (see above). `VITE_CF_ANALYTICS_TOKEN` is optional and turns on visitor counts.
 
 ### Deployment Order
 

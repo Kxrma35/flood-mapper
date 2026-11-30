@@ -28,6 +28,7 @@ const ALERT_STATUS = {
 };
 
 const API = import.meta.env.VITE_API_URL || '';
+const ML_URL = import.meta.env.VITE_ML_URL || '';
 const REFRESH_MS = 5 * 60 * 1000;
 const RECORDS_REFRESH_MS = 6 * 60 * 60 * 1000;
 
@@ -56,7 +57,7 @@ export default function App() {
     });
   }, [floodZones, zonesError]);
   // Central weather, plus one report per zone from its own weather (null until the first answer).
-  const { weather, weatherError, reports: zoneReports, central: centralForecast } = useLiveWeather(API, weatherZones, REFRESH_MS);
+  const { weather, weatherError, reports: zoneReports, central: centralForecast } = useLiveWeather(API, weatherZones, REFRESH_MS, ML_URL);
   const reports = useMemo(() => zoneReports ?? [], [zoneReports]);
   const { data: floodRecords, error: floodRecordsError } = useLiveData(`${API}/api/records`, RECORDS_REFRESH_MS);
 

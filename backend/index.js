@@ -34,8 +34,9 @@ app.get('/health', (req, res) => res.json({ status: 'ok' }));
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {
   console.log(`Backend running on :${PORT}`);
-  // On free hosting both servers sleep when idle; wake the model service as soon as this one
-  // wakes, so the first predictions don't wait for it.
+  // On free hosting both servers sleep when idle; ask the model service to wake as well. On
+  // Render this doesn't wake it (only requests from outside Render do), so the website also asks
+  // it directly (VITE_ML_URL).
   if (process.env.ML_URL) {
     axios.get(`${process.env.ML_URL}/health`, { timeout: 90000 }).catch(() => {});
   }
