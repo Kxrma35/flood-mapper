@@ -55,7 +55,7 @@ function parseAvoid(avoid) {
 router.post('/', routeLimiter, async (req, res) => {
   try {
     const mode = req.body?.mode ?? 'drive';
-    if (!PROFILES[mode]) throw new RoutingError(400, 'Mode must be "drive" or "walk".');
+    if (typeof mode !== 'string' || !Object.hasOwn(PROFILES, mode)) throw new RoutingError(400, 'Mode must be "drive" or "walk".');
     const avoid = parseAvoid(req.body?.avoid);
 
     const [from, to] = await Promise.all([

@@ -117,8 +117,8 @@ export default function App() {
   const alertStatus = ALERT_STATUS[alerts.level];
   const currentAlert = alerts.messages[alertIndex % alerts.messages.length];
   const currentAlertStyle = ALERT_STATUS[currentAlert.level];
-  const formatTime = d => d.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-  const formatDate = d => d.toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const formatTime = d => d.toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  const formatDate = d => d.toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
   const zoneProps = floodZones?.features?.map(f => f.properties) ?? [];
   const showLevels = hasRiskLevels(zoneProps);

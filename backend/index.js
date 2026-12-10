@@ -31,6 +31,16 @@ app.use('/api/records', recordsRoute);
 
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
+app.use((req, res) => res.status(404).json({ error: 'Not found.' }));
+
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'The request body is not valid JSON.' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'The request is too large.' });
+  console.error('Unhandled error:', err.message);
+  res.status(err.status || 500).json({ error: 'Something went wrong on the server.' });
+});
+
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {
   console.log(`Backend running on :${PORT}`);

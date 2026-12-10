@@ -28,16 +28,21 @@ export default function AIChatPanel({ origin, destination, weather }) {
 
   async function ask(question) {
     if (!question.trim()) return;
+    const history = messages
+      .filter(m => !m.error)
+      .slice(-6)
+      .map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.text }));
     setLoading(true);
     setMessages(prev => [...prev, { role: 'user', text: question }]);
     setInput('');
 
     try {
-      const { data } = await axios.post(`${API}/api/ask`, { question, origin, destination, weather });
+      const { data } = await axios.post(`${API}/api/ask`, { question, origin, destination, weather, history });
       setMessages(prev => [...prev, { role: 'ai', text: data.answer }]);
     } catch (err) {
       setMessages(prev => [...prev, {
         role: 'ai',
+        error: true,
         text: err.response?.data?.error || 'Could not reach the server. Check your connection and try again.',
       }]);
     } finally {
