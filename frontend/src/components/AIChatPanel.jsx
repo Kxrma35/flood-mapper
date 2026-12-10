@@ -56,6 +56,10 @@ export default function AIChatPanel({ origin, destination, weather }) {
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
 
       {/* Suggestion chips — shown only before first message */}
+      <div style={{ padding: '8px 14px 0', fontSize: 10, color: '#666', lineHeight: 1.5 }}>
+        Answers are written by AI (OpenAI) and can be wrong. Not for emergencies: call 999 or 112.
+        Don't share personal details. <a href="/privacy.html" style={{ color: '#888' }}>Privacy</a>
+      </div>
       {messages.length === 0 && (
         <div style={{ padding: '12px 14px' }}>
           <div style={{ fontSize: 10, color: '#555', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 8 }}>

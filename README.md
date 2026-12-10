@@ -18,7 +18,8 @@ This document explains what the system does, how it is built, how to run it loca
 8. [Running the Full Stack Locally](#running-the-full-stack-locally)
 9. [Deployment Guide](#deployment-guide)
 10. [Known Limitations and Next Steps](#known-limitations-and-next-steps)
-11. [Troubleshooting](#troubleshooting)
+11. [Legal: Terms, Privacy and Licences](#legal-terms-privacy-and-licences)
+12. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -535,6 +536,31 @@ Many free tiers (Render's free Web Services in particular) spin the service down
 - **Limited abuse protection.** `/api/ask` allows 10 questions per minute per IP address, `/api/predict` 30 readings per minute per IP. There is no authentication. People behind one shared IP (common on mobile networks) share the chat limit, and a determined client with many IPs can still drive OpenAI costs, so watch usage before a public launch. The limit counters live in memory in each backend process; if you run several instances, each keeps its own, and a shared store such as Redis would be needed to enforce one limit across them.
 
 ---
+
+## Legal: Terms, Privacy and Licences
+
+These pages and notes reduce legal risk but are not legal advice. Have a Kenyan lawyer review them before relying on them, especially before earning money from FloodSafe.
+
+- **Terms of Use** (`frontend/public/terms.html`, served at `/terms.html`): says FloodSafe is not an emergency service or official warning, explains the model's limits, and covers no-warranty, limitation of liability, acceptable use and Kenyan law.
+- **Privacy Notice** (`frontend/public/privacy.html`, served at `/privacy.html`): lists, feature by feature, what is sent to which service and country, what is kept, and users' rights under Kenya's Data Protection Act, 2019.
+- **Data licences** ([DATA_LICENSES.md](DATA_LICENSES.md)): the MIT Licence covers the code only. Flood areas derived from OpenStreetMap are ODbL, and the UNOSAT-derived figures are CC BY-SA. Both are share-alike and must keep their licence and credits when reused.
+- **In the app**: links to Terms, Privacy and Data sources under the map legend; emergency numbers; an AI notice on the chat; and a note on the route check that places and location go to OpenRouteService.
+
+**Keep the Privacy Notice true.** If you add logging of questions or routes, a database, accounts, cookies or a new third-party service, update `privacy.html` (and its date) in the same change.
+
+**Data protection registration.** Kenya's Data Protection (Registration of Data Controllers and Data Processors) Regulations, 2021 require some controllers to register with the [ODPC](https://www.odpc.go.ke/). Small operators below the turnover and staff thresholds are generally exempt unless they work in a listed sector. Check the current thresholds with the ODPC before launch, and again if FloodSafe starts earning money.
+
+### Before earning money from FloodSafe
+
+Several free services FloodSafe uses are licensed for non-commercial use only. Before adding ads, paid features or paid sponsorship:
+
+- **Open-Meteo**: the free API is non-commercial only. Switch to a paid API plan (or self-host Open-Meteo) and change the browser's weather requests to use it.
+- **CARTO basemaps**: free keys are for non-commercial use. Get a commercial licence, or use another tile provider whose terms allow it.
+- **OpenStreetMap tiles**: the OSM Foundation's tile servers aren't meant for heavy or commercial traffic. Use a commercial tile provider.
+- **OpenRouteService**: check the HeiGIT plan's terms for commercial use and quotas, or self-host ORS.
+- **OpenAI**: commercial use is allowed under OpenAI's terms; set a monthly spending limit in the OpenAI dashboard.
+- **Hosting**: Render's and Appwrite's free plans may limit commercial use; check them.
+- **Terms and liability**: with paying users, consumer-protection duties grow. Have the Terms reviewed by a lawyer, and consider running FloodSafe through a registered business rather than personally.
 
 ## Troubleshooting
 

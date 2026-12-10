@@ -248,6 +248,7 @@ export default function RoutePanel({ zones, isAtRisk, isRiskKnown, plan, onPlan,
 
           <div style={{ fontSize: 10, color: '#444', marginTop: 8, lineHeight: 1.5 }}>
             Routes by openrouteservice.org from OpenStreetMap data. No live traffic, so times are estimates.
+            Places you enter (and your location, if you share it) are sent to OpenRouteService to plan the route. <a href="/privacy.html" style={{ color: '#666' }}>Privacy</a>
           </div>
         </div>
       )}

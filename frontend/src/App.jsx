@@ -255,12 +255,19 @@ export default function App() {
                       </div>
                     ))}
                     <div style={{ marginTop: 8, fontSize: 10, color: '#444', lineHeight: 1.6 }}>
-                      Weather: Open-Meteo · Live risk: FloodSafe model
+                      Weather: <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" style={{ color: '#666' }}>Open-Meteo</a> (CC BY 4.0) · Live risk: FloodSafe model
                       {!showLevels && ' · Areas: OpenStreetMap, SPACE4ALL, WRI, DesInventar, news reports, UNOSAT'}
                       {' · Visits are counted anonymously, without cookies'}
                     </div>
                   </div>
                 </details>
+                <div style={{ fontSize: 10, color: '#555', marginBottom: 16, lineHeight: 1.6 }}>
+                  Estimates only, not official warnings. Emergency: 999 / 112 · Red Cross 1199
+                  <br />
+                  <a href="/terms.html" style={{ color: '#777' }}>Terms</a>
+                  {' · '}<a href="/privacy.html" style={{ color: '#777' }}>Privacy</a>
+                  {' · '}<a href="https://github.com/Kxrma35/flood-mapper/blob/main/DATA_LICENSES.md" target="_blank" rel="noreferrer" style={{ color: '#777' }}>Data sources</a>
+                </div>
             </div>
 
             {/* ── AI CHAT TAB ── (kept mounted so the conversation survives switching tabs) */}
