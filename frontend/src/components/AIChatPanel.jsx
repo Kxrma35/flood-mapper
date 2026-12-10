@@ -4,9 +4,10 @@
 // Suggestions are pre-loaded; user can also type free-form questions.
 
 import { useState, useRef, useEffect } from 'react';
-import axios from 'axios';
+import { apiFetch } from '../access';
 
 const API = import.meta.env.VITE_API_URL || '';
+const ASK_TIMEOUT_MS = 60000;
 
 const SUGGESTIONS = [
   'Is it safe to drive to JKIA now?',
@@ -38,13 +39,21 @@ export default function AIChatPanel({ origin, destination, weather }) {
     setInput('');
 
     try {
-      const { data } = await axios.post(`${API}/api/ask`, { question, origin, destination, weather, history });
+      const res = await apiFetch(`${API}/api/ask`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, origin, destination, weather, history }),
+        signal: AbortSignal.timeout(ASK_TIMEOUT_MS),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       setMessages(prev => [...prev, { role: 'ai', text: data.answer }]);
     } catch (err) {
+      const reached = !(err instanceof TypeError) && err.name !== 'TimeoutError';
       setMessages(prev => [...prev, {
         role: 'ai',
         error: true,
-        text: err.response?.data?.error || 'Could not reach the server. Check your connection and try again.',
+        text: reached ? err.message : 'Could not reach the server. Check your connection and try again.',
       }]);
     } finally {
       setLoading(false);

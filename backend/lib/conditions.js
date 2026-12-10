@@ -1,20 +1,15 @@
-const axios = require('axios');
 const FLOOD_RULE = require('../data/flood-rule.json');
 const { atCurrentHour, rainOverLast } = require('./open-meteo');
 const { modelFeatures } = require('./model-features');
 
-const ML_URL = process.env.ML_URL || 'http://localhost:5001';
+const { predict: mlPredict } = require('./ml');
 const CENTRAL_NAIROBI = { name: 'Central Nairobi', latitude: -1.286, longitude: 36.817 };
 const FORECAST_HOURS = 5;
 
 async function modelEstimate(features) {
   if (Object.values(features).some(value => value == null)) return null;
   try {
-    const { data } = await axios.post(
-      `${ML_URL}/predict`,
-      { zones: [{ ...CENTRAL_NAIROBI, ...features }] },
-      { timeout: 15000 },
-    );
+    const { data } = await mlPredict([{ ...CENTRAL_NAIROBI, ...features }]);
     return data[0]?.flood_probability != null ? data[0] : null;
   } catch (err) {
     console.warn('Flood model unavailable for chat:', err.message);

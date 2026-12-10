@@ -3,6 +3,7 @@
 // so the route never depends on guessing which "Buruburu" was meant.
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { apiFetch } from '../access';
 
 const API = import.meta.env.VITE_API_URL || '';
 const MIN_CHARS = 3;
@@ -24,7 +25,7 @@ export default function PlaceInput({ value, onChange, onSubmit, label, placehold
   async function load(query) {
     const request = ++latest.current;
     try {
-      const res = await fetch(`${API}/api/places?q=${encodeURIComponent(query)}`, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) });
+      const res = await apiFetch(`${API}/api/places?q=${encodeURIComponent(query)}`, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) });
       const body = await res.json().catch(() => ({}));
       if (request !== latest.current) return;
       if (!res.ok) throw new Error(body.error || 'Place search failed.');

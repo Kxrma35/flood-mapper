@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiFetch } from './access';
 
 const REQUEST_TIMEOUT_MS = 45000; // room for a server waking from sleep on free hosting
 // A failed request is retried sooner than the regular refresh, so a server that was asleep
@@ -19,7 +20,7 @@ export function useLiveData(url, intervalMs) {
       const request = ++latest;
       clearTimeout(retry);
       try {
-        const res = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+        const res = await apiFetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
         const body = await res.json().catch(() => null);
         if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
         if (active && request === latest) setState({ data: body, error: false });
