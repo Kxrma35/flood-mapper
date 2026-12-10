@@ -1,5 +1,4 @@
 const express   = require('express');
-const axios     = require('axios');
 const rateLimit = require('express-rate-limit');
 const { atCurrentHour } = require('../lib/open-meteo');
 const { readForecasts } = require('../lib/forecast-input');
@@ -7,7 +6,7 @@ const { modelFeatures } = require('../lib/model-features');
 const { predictionZones } = require('../lib/zones');
 const router  = express.Router();
 
-const ML_URL = process.env.ML_URL || 'http://localhost:5001';
+const { predict: mlPredict } = require('../lib/ml');
 const FORECAST_HOURS = 5;
 
 const predictLimiter = rateLimit({
@@ -86,7 +85,7 @@ router.post('/', predictLimiter, async (req, res) => {
       const payload = complete.map(({ zone, features }) => ({
         name: zone.name, latitude: zone.latitude, longitude: zone.longitude, ...features,
       }));
-      const { data } = await axios.post(`${ML_URL}/predict`, { zones: payload }, { timeout: 15000 });
+      const { data } = await mlPredict(payload);
       // The ML service answers in the same order as the zones it was sent.
       data.forEach((result, i) => {
         if (result.flood_probability != null) {

@@ -131,7 +131,7 @@ flood-mapper/
 │   ├── data/your-flood-data.csv  Optional real area dataset
 │   ├── convert-csv.js          One-off script: CSV → GeoJSON for the map
 │   ├── load-flood-data.js      Builds the AI system prompt from the CSV or the flood areas
-│   └── .env                    OPENAI_API_KEY, ORS_API_KEY, ML_URL, FRONTEND_URL, PORT, TRUST_PROXY, ORS_URL
+│   └── .env                    OPENAI_API_KEY, ORS_API_KEY, ML_URL, FRONTEND_URL, PORT, TRUST_PROXY, ORS_URL, ACCESS_CODE, ML_TOKEN
 │
 └── ml/                         Flask ML service (Python)
     ├── fetch_history.py        Downloads hourly weather history for each zone's location
@@ -334,7 +334,21 @@ PORT=3001
 # Optional
 TRUST_PROXY=1                       # number of proxies in front of the backend (1 on Render)
 ORS_URL=https://api.heigit.org      # OpenRouteService address, if you host your own
+ACCESS_CODE=                        # private mode: the code people must enter (see below)
+ML_TOKEN=                           # shared secret with the model service (see below)
 ```
+
+### Private mode (friends and family only)
+
+Set `ACCESS_CODE` on the backend to run FloodSafe privately. The website then asks for the code once, remembers it in the browser, and sends it with every request. The backend answers `401` to any `/api` request without it, so nobody can use the chat (and spend your OpenAI credit) or the route check by calling the backend directly. After 10 wrong codes in 15 minutes, an IP address has to wait before trying more, but the right code still works from it, so people sharing a mobile network's address aren't locked out. `/health` stays open for Render's health check.
+
+- **Choose a code** that's hard to guess but easy to pass on, for example four random words. Send it to people privately, not in a public chat.
+- **Cut everyone off** by changing `ACCESS_CODE` in Render. The next request from every browser gets a `401`, and the site asks for the new code.
+- **Open the site to everyone** by deleting `ACCESS_CODE`. Also delete `frontend/public/robots.txt` and the `noindex` line in `frontend/index.html` so search engines can list it.
+
+Lock the model service too: set the same long random value (for example from `openssl rand -hex 32`) as `ML_TOKEN` on both the backend and the model service. The model service then refuses `/predict` without it. Its `/health` stays open so the website can wake it.
+
+With neither variable set (local development), everything stays open as before.
 
 `ORS_API_KEY` turns on the route check. Get a free key by signing up at https://openrouteservice.org. The backend calls `api.heigit.org`, which replaced `api.openrouteservice.org` when that was switched off on 2026-11-24; existing keys work on both. It is sent to OpenRouteService in a request header from the backend only, never to the browser. Without it the route check says route planning is not set up, and everything else works.
 
@@ -416,10 +430,12 @@ This project has three independently deployable parts. Each can be deployed to a
 
 `render.yaml` defines the two servers for Render. The website is a static build that any static host can serve; these steps use Appwrite Sites, which comes with the GitHub Student Developer Pack. You need a Render account, an Appwrite account, your OpenRouteService key and an OpenAI key, plus a Cloudflare account if you want visitor counts. Keys go only into the hosts' dashboards, never into the repo.
 
-1. **Render, the two servers.** In Render, choose **New → Blueprint** and pick this repository. Render reads `render.yaml` and lists `floodsafe-ml` and `floodsafe-backend`. It asks for four values:
+1. **Render, the two servers.** In Render, choose **New → Blueprint** and pick this repository. Render reads `render.yaml` and lists `floodsafe-ml` and `floodsafe-backend`. It asks for these values:
    - `ML_URL`: the model service's address, shown on its page in Render. It is `https://floodsafe-ml.onrender.com` only if that name was free; otherwise Render adds a suffix (for example `https://floodsafe-ml-ab12.onrender.com`), and the plain address belongs to someone else.
    - `ORS_API_KEY` and `OPENAI_API_KEY`: your keys.
    - `FRONTEND_URL`: leave it for now (step 4).
+   - `ACCESS_CODE` (backend): the code for friends and family, or leave it empty to open the site to everyone. See [Private mode](#private-mode-friends-and-family-only).
+   - `ML_TOKEN` (both services): the same long random value on each.
 
    Apply it, and wait until both are live. `https://floodsafe-ml.onrender.com/health` and `https://floodsafe-backend.onrender.com/health` should both answer `{"status":"ok"}`. If you already created the servers by hand, you can keep them: make sure each one deploys the `main` branch (**Manual Deploy → Deploy latest commit** after a merge), uses the root directory, build and start commands in `render.yaml`, and has the same environment variables.
 2. **Appwrite, the website.** In the Appwrite Console, create a project, open **Sites → Create site** and connect this GitHub repository, with production branch `main`. Set the build settings by hand (the repo keeps the website in `frontend/`, so the framework defaults don't fit):

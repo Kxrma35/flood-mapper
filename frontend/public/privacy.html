@@ -14,6 +14,7 @@
 
   <div class="callout">
     <strong>In short:</strong> FloodSafe has no accounts, no cookies and no ads, and doesn't keep what you type.
+    During private testing it remembers your access code in your browser.
     To answer you, it passes what you type to the services below, some of them outside Kenya.
     Please don't type personal details into the chat or route boxes.
   </div>
@@ -30,7 +31,7 @@
       <tr>
         <td>Open FloodSafe</td>
         <td>Your IP address and browser details, as with any website. The coordinates of FloodSafe's flood areas (not your location).</td>
-        <td>Our website host; Open-Meteo (Switzerland) for weather; OpenStreetMap Foundation (UK) or CARTO for map tiles; jsDelivr for icons; our model service (Render, Germany) to wake it up</td>
+        <td>Our website host; Open-Meteo (Switzerland) for weather; OpenStreetMap Foundation (UK) or CARTO for map tiles; Google Fonts (United States) for the font; jsDelivr for icons; our model service (Render, Germany) to wake it up</td>
         <td>To show the map, weather and flood risk</td>
       </tr>
       <tr>
@@ -58,6 +59,12 @@
         <td>To plan the route from where you are</td>
       </tr>
       <tr>
+        <td>Enter the access code (private testing)</td>
+        <td>The code, with every request to our backend. It is saved in your browser's local storage so you don't have to type it again.</td>
+        <td>Our backend (Render, Germany)</td>
+        <td>To let in only invited people</td>
+      </tr>
+      <tr>
         <td>Visit the site</td>
         <td>Anonymous page-view data, without cookies</td>
         <td>Cloudflare Web Analytics (United States)</td>
@@ -69,6 +76,7 @@
   <h2>3. What we keep</h2>
   <ul>
     <li><strong>We don't store</strong> your questions, chat history, places, routes or location. The chat history lives only in your browser tab and is gone when you close or reload it.</li>
+    <li><strong>Your access code</strong> stays in your browser until you clear the site's data. Our backend checks it against the current code and doesn't record it.</li>
     <li><strong>IP addresses</strong> are held in our backend's memory for about a minute to apply rate limits, then dropped.</li>
     <li><strong>Error logs</strong> on our servers record error messages, not what you typed. Our hosting providers keep their own request logs (which include IP addresses) under their own policies.</li>
     <li><strong>Other services</strong> keep data under their own policies. For example, OpenAI says it doesn't use data sent through its API to train its models by default, and may keep it for a limited time to detect abuse. See the links below.</li>
@@ -94,6 +102,7 @@
     <li><a href="https://open-meteo.com/en/terms">Open-Meteo</a></li>
     <li><a href="https://osmfoundation.org/wiki/Privacy_Policy">OpenStreetMap Foundation</a> and <a href="https://carto.com/privacy">CARTO</a></li>
     <li><a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a></li>
+    <li><a href="https://policies.google.com/privacy">Google (Google Fonts)</a></li>
     <li><a href="https://render.com/privacy">Render</a></li>
   </ul>
 

@@ -1,4 +1,5 @@
 import { lineCrossesZone, pointInZone, zoneRings } from './geometry';
+import { apiFetch } from './access';
 
 const API = import.meta.env.VITE_API_URL || '';
 const MAX_AVOID_AREAS = 20;
@@ -7,7 +8,7 @@ const MAX_AVOID_AREAS = 20;
 const ROUTE_TIMEOUT_MS = 45000;
 
 async function requestRoute(body) {
-  const res = await fetch(`${API}/api/route`, {
+  const res = await apiFetch(`${API}/api/route`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),

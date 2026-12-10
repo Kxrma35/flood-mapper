@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CENTRAL_NAIROBI, fetchForecasts, summariseWeather } from './weather';
+import { apiFetch } from './access';
 
 const REQUEST_TIMEOUT_MS = 45000; // room for a server waking from sleep on free hosting
 const RETRY_MS = 30000; // a failed refresh is retried sooner than the regular one
@@ -73,7 +74,7 @@ export function useLiveWeather(api, zones, intervalMs, modelUrl) {
       }
 
       try {
-        const res = await fetch(`${api}/api/predict`, {
+        const res = await apiFetch(`${api}/api/predict`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ forecasts, zones: zoneIndex }),

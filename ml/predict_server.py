@@ -1,4 +1,5 @@
 # predict_server.py
+import hmac
 import os
 import warnings
 
@@ -11,6 +12,8 @@ import numpy as np
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024
 
+# When ML_TOKEN is set, /predict needs it in the X-ML-Token header (the backend sends it).
+ML_TOKEN = os.environ.get("ML_TOKEN", "")
 MAX_ZONES = 500
 NON_NEGATIVE = {"precipitation_mm", "rain_3h_mm", "rain_6h_mm", "rain_24h_mm", "rain_48h_mm", "rain_72h_mm"}
 
@@ -41,6 +44,8 @@ def predict():
     """
     Expects {"zones": [{"name", "latitude", "longitude", <every feature in the bundle>}]}
     """
+    if ML_TOKEN and not hmac.compare_digest(request.headers.get("X-ML-Token", "").encode(), ML_TOKEN.encode()):
+        return jsonify({"error": "Not allowed."}), 401
     if not MODEL_READY:
         return jsonify({"error": "Model not loaded. Run ml/train_model.py first."}), 503
 

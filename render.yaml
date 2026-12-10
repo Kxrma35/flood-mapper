@@ -14,6 +14,10 @@ services:
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn predict_server:app --bind 0.0.0.0:$PORT
     healthCheckPath: /health
+    envVars:
+      # Shared secret: the backend must send the same value. Generate a long random string.
+      - key: ML_TOKEN
+        sync: false
 
   - type: web
     name: floodsafe-backend
@@ -40,3 +44,9 @@ services:
         sync: false
       - key: TRUST_PROXY
         value: "1"
+      # Private mode: the code friends and family enter. Leave empty to open the site to everyone.
+      - key: ACCESS_CODE
+        sync: false
+      # The same value as the model service's ML_TOKEN.
+      - key: ML_TOKEN
+        sync: false
