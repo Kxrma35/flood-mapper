@@ -21,6 +21,7 @@ export default function AIChatPanel({ origin, destination, weather }) {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const bottomRef = useRef(null);
+  const inputRef = useRef(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -47,6 +48,7 @@ export default function AIChatPanel({ origin, destination, weather }) {
       }]);
     } finally {
       setLoading(false);
+      requestAnimationFrame(() => inputRef.current?.focus());
     }
   }
 
@@ -66,7 +68,7 @@ export default function AIChatPanel({ origin, destination, weather }) {
       )}
 
       {/* Message thread */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '10px 14px' }}>
+      <div aria-live="polite" style={{ flex: 1, overflowY: 'auto', padding: '10px 14px' }}>
         {messages.map((msg, i) => (
           <div key={i} style={{
             ...styles.bubble,
@@ -90,6 +92,8 @@ export default function AIChatPanel({ origin, destination, weather }) {
       {/* Input bar */}
       <div style={styles.inputRow}>
         <input
+          ref={inputRef}
+          aria-label="Ask about flood risk"
           value={input}
           onChange={e => setInput(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && !loading && ask(input)}

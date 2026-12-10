@@ -29,6 +29,7 @@ const ALERT_STATUS = {
 
 const API = import.meta.env.VITE_API_URL || '';
 const ML_URL = import.meta.env.VITE_ML_URL || '';
+const ZONES_RETRY_MS = 30000;
 const REFRESH_MS = 5 * 60 * 1000;
 const RECORDS_REFRESH_MS = 6 * 60 * 60 * 1000;
 
@@ -82,16 +83,31 @@ export default function App() {
   // Flood areas from frontend/public/flood-zones.geojson, built by ml/build_flood_data.py
   // (or by backend/convert-csv.js from an area dataset of your own).
   useEffect(() => {
-    fetch('/flood-zones.geojson')
-      .then(r => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      })
-      .then(setFloodZones)
-      .catch(err => {
-        console.error('Flood areas failed to load:', err.message);
-        setZonesError(true);
-      });
+    let active = true;
+    let retry = null;
+    function load() {
+      fetch('/flood-zones.geojson')
+        .then(r => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json();
+        })
+        .then(data => {
+          if (!active) return;
+          setFloodZones(data);
+          setZonesError(false);
+        })
+        .catch(err => {
+          console.error('Flood areas failed to load:', err.message);
+          if (!active) return;
+          setZonesError(true);
+          retry = setTimeout(load, ZONES_RETRY_MS);
+        });
+    }
+    load();
+    return () => {
+      active = false;
+      clearTimeout(retry);
+    };
   }, []);
 
   const precipMm = weather?.current_mm_per_hour ?? null;
@@ -320,7 +336,7 @@ export default function App() {
                 {selectedPrediction && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <i className="ti ti-chart-line" style={{ fontSize: 13, color: '#555' }} aria-hidden="true" />
-                    <span>Model flood probability: <span style={{ color: zoneColor(selectedPrediction.risk_level.toLowerCase()) }}>
+                    <span title="How likely the rain here is to pass FloodSafe's flood-rain thresholds, not a measured chance of flooding">Heavy-rain risk (model): <span style={{ color: zoneColor(selectedPrediction.risk_level.toLowerCase()) }}>
                       {(selectedPrediction.flood_probability * 100).toFixed(0)}% ({selectedPrediction.risk_level})
                     </span></span>
                   </div>

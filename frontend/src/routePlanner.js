@@ -70,7 +70,8 @@ export async function planRoute({ from, to, mode, zones, isAtRisk, avoidHighRisk
 
 export function formatDistance(metres) {
   if (metres == null) return '';
-  return metres < 1000 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;
+  const rounded = Math.round(metres / 10) * 10;
+  return rounded < 1000 ? `${rounded} m` : `${(metres / 1000).toFixed(1)} km`;
 }
 
 export function formatDuration(seconds) {
