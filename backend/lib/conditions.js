@@ -56,7 +56,7 @@ function describeConditions(c) {
     ? c.forecast.map(f => `${clock(f.time)} ${f.mm == null ? 'n/a' : f.mm.toFixed(1)}`).join(', ')
     : 'not available';
   const model = c.model
-    ? `${Math.round(c.model.flood_probability * 100)}% flood probability (${c.model.risk_level})`
+    ? `${Math.round(c.model.flood_probability * 100)}% heavy-rain risk (${c.model.risk_level}); a rainfall estimate, not a measured chance of flooding`
     : 'unavailable';
 
   return [

@@ -29,7 +29,7 @@ Nairobi experiences regular flash flooding in specific low-lying and riverside n
 FloodSafe addresses this with four connected features:
 
 - **Live flood risk map.** 42 Nairobi areas with documented flooding are plotted on an interactive map, each listed for a cited reason (a published report, a flood report or a satellite image), and turn red when the model rates them at risk right now. Each area's panel shows its evidence, its modelled flood depth and the real floods recorded there, with sources (see [Flood Areas and Records](#flood-areas-and-records)).
-- **Machine learning risk prediction.** A trained classification model takes the live weather at each zone's own location (rainfall, humidity, wind, time of year) and predicts that zone's probability of flooding, rather than relying on a fixed threshold alone.
+- **Machine learning risk prediction.** A trained classification model takes the live weather at each zone's own location (rainfall, humidity, wind, time of year) and estimates how likely that zone's rain is to pass FloodSafe's flood-rain thresholds. The model is trained on a rainfall rule, not on recorded floods, so its number is a heavy-rain risk rather than a measured chance of flooding.
 - **AI flood assistant.** A conversational interface lets a resident ask plain-language questions ("Is it safe to drive to JKIA now?") and receive a concise, practical answer grounded in live weather data and known flood-prone areas.
 - **Flood-aware route check.** Pick a start (or use your location) and a destination from place suggestions as you type, and get a real road route from OpenRouteService, by car or on foot, with turn-by-turn directions. FloodSafe checks which flood zones the route passes through, and if any of them is at flood risk right now it also finds a safer route that avoids them and shows both.
 
@@ -130,7 +130,7 @@ flood-mapper/
 │   ├── data/your-flood-data.csv  Optional real area dataset
 │   ├── convert-csv.js          One-off script: CSV → GeoJSON for the map
 │   ├── load-flood-data.js      Builds the AI system prompt from the CSV or the flood areas
-│   └── .env                    OPENAI_API_KEY, ORS_API_KEY, ML_URL, FRONTEND_URL, PORT
+│   └── .env                    OPENAI_API_KEY, ORS_API_KEY, ML_URL, FRONTEND_URL, PORT, TRUST_PROXY, ORS_URL
 │
 └── ml/                         Flask ML service (Python)
     ├── fetch_history.py        Downloads hourly weather history for each zone's location
@@ -330,6 +330,9 @@ ORS_API_KEY=your-openrouteservice-key
 ML_URL=http://localhost:5001
 FRONTEND_URL=http://localhost:5173
 PORT=3001
+# Optional
+TRUST_PROXY=1                       # number of proxies in front of the backend (1 on Render)
+ORS_URL=https://api.heigit.org      # OpenRouteService address, if you host your own
 ```
 
 `ORS_API_KEY` turns on the route check. Get a free key by signing up at https://openrouteservice.org. The backend calls `api.heigit.org`, which replaced `api.openrouteservice.org` when that was switched off on 2026-11-24; existing keys work on both. It is sent to OpenRouteService in a request header from the backend only, never to the browser. Without it the route check says route planning is not set up, and everything else works.
@@ -429,7 +432,7 @@ This project has three independently deployable parts. Each can be deployed to a
 3. **Cloudflare, visitor counts (optional).** In the Cloudflare dashboard, open **Web Analytics → Add a site**, enter the site's address from step 2, and choose the JavaScript snippet (the site isn't served through Cloudflare). Copy the `token` value from the snippet into Appwrite as `VITE_CF_ANALYTICS_TOKEN`, and redeploy. The app adds Cloudflare's script itself, only in the built site and only when the token is set. Cloudflare then shows visits and page views per day, with countries and devices. It doesn't use cookies or collect visitors' personal data, according to Cloudflare, so no cookie banner is needed. The app's map legend says visits are counted anonymously.
 4. **Connect them.** In Render, open `floodsafe-backend` → **Environment**, set `FRONTEND_URL` to the site's address from step 2, and save. Render redeploys it. Until this is set, the backend refuses the website's requests (CORS). To allow more than one site, for example while moving hosts, separate the addresses with commas.
 
-To check the website reached the backend, open it and wait a minute (the servers may be waking): the flood areas' panels should show "Rain here now" and a model probability, not "unknown". If they stay unknown, check in the browser's developer tools that requests go to your backend's address. Requests going to the website's own `/api/...` mean `VITE_API_URL` wasn't set when the site was built.
+To check the website reached the backend, open it and wait a minute (the servers may be waking): the flood areas' panels should show "Rain here now" and a heavy-rain risk, not "unknown". If they stay unknown, check in the browser's developer tools that requests go to your backend's address. Requests going to the website's own `/api/...` mean `VITE_API_URL` wasn't set when the site was built.
 
 What to expect on the free plans:
 

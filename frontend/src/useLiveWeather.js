@@ -79,7 +79,7 @@ export function useLiveWeather(api, zones, intervalMs, modelUrl) {
           body: JSON.stringify({ forecasts, zones: zoneIndex }),
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
-        const body = await res.json();
+        const body = await res.json().catch(() => null);
         if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
         if (!current()) return;
         setState(s => ({ ...s, reports: body }));

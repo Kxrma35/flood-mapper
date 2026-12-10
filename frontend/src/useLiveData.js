@@ -20,7 +20,7 @@ export function useLiveData(url, intervalMs) {
       clearTimeout(retry);
       try {
         const res = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-        const body = await res.json();
+        const body = await res.json().catch(() => null);
         if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
         if (active && request === latest) setState({ data: body, error: false });
       } catch (err) {

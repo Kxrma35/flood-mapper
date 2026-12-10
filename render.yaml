@@ -1,5 +1,5 @@
 # Render Blueprint for FloodSafe's two servers: the flood model (Python) and the backend
-# (Node). The website goes on Vercel (vercel.json). See "Deploying with Render and Vercel"
+# (Node). The website goes on any static host (Appwrite Sites or Vercel). See "Quick deploy"
 # in the README.
 #
 # Secrets use `sync: false`: Render asks for them once, when the Blueprint is first created,

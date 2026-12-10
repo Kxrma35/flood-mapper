@@ -1,6 +1,6 @@
 # check_records.py
 # Tests the saved model against real recorded floods (backend/data/flood-records.json, built
-# by build_flood_records.py): did it reach HIGH anywhere in Nairobi during each flood?
+# by build_flood_data.py): did it reach HIGH anywhere in Nairobi during each flood?
 #   - DesInventar's rain-related flood reports: that day or the day before (reports are
 #     often dated the next day).
 #   - UNOSAT's April-May 2024 event: from the event code's date to the satellite image.
