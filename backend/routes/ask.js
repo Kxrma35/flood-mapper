@@ -16,12 +16,28 @@ const askLimiter = rateLimit({
   message: { error: 'Too many questions in a short time. Please wait a minute and try again.' },
 });
 
-const openai = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY }) : null;
+const openai = process.env.OPENAI_API_KEY
+  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 20000, maxRetries: 1 })
+  : null;
 const SYSTEM_PROMPT = buildSystemPrompt();
 
 const MAX_QUESTION_CHARS = 500;
 const MAX_PLACE_CHARS = 100;
+const MAX_HISTORY_TURNS = 6;
+const MAX_ANSWER_CHARS = 1500;
 const clean = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+
+function readHistory(history) {
+  if (!Array.isArray(history)) return [];
+  return history
+    .slice(-MAX_HISTORY_TURNS)
+    .filter(turn => turn && (turn.role === 'user' || turn.role === 'assistant'))
+    .map(turn => ({
+      role: turn.role,
+      content: clean(turn.content, turn.role === 'user' ? MAX_QUESTION_CHARS : MAX_ANSWER_CHARS),
+    }))
+    .filter(turn => turn.content);
+}
 
 router.post('/', askLimiter, async (req, res) => {
   const question    = clean(req.body?.question, MAX_QUESTION_CHARS);
@@ -52,11 +68,14 @@ router.post('/', askLimiter, async (req, res) => {
       max_tokens: 300,
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
+        ...readHistory(req.body?.history),
         { role: 'user',   content: userMessage   },
       ],
     });
 
-    res.json({ answer: response.choices[0].message.content });
+    const answer = response.choices?.[0]?.message?.content?.trim();
+    if (!answer) return res.status(502).json({ error: 'The AI assistant could not answer right now. Try again in a moment.' });
+    res.json({ answer });
   } catch (err) {
     console.error('OpenAI error:', err.message);
     res.status(502).json({ error: 'The AI assistant could not answer right now. Try again in a moment.' });

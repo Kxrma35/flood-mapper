@@ -25,6 +25,8 @@ services:
     startCommand: npm start
     healthCheckPath: /health
     envVars:
+      - key: NODE_ENV
+        value: production
       # Free services can't reach each other privately, so this is the model service's public
       # URL, for example https://floodsafe-ml.onrender.com (shown on its page in Render).
       - key: ML_URL
