@@ -14,6 +14,7 @@ import { isZoneAtRiskNow, isZoneRiskKnown, zoneRainNow } from './risk';
 import { buildAlerts } from './alerts';
 import { useLiveData } from './useLiveData';
 import { useLiveWeather } from './useLiveWeather';
+import { useIsMobile } from './useIsMobile';
 import { zoneCenter } from './geometry';
 import { formatReading } from './format';
 import { AT_RISK_COLOR, LEVELS, ZONE_COLORS, hasRiskLevels, zoneColor } from './zoneStyle';
@@ -34,6 +35,8 @@ const REFRESH_MS = 5 * 60 * 1000;
 const RECORDS_REFRESH_MS = 6 * 60 * 60 * 1000;
 
 export default function App() {
+  const isMobile = useIsMobile();
+  const [mobileView, setMobileView] = useState('map');
   const [routePlan, setRoutePlan] = useState(null);
   const [selectedRoute, setSelectedRoute] = useState('fastest');
   const [chatTrip, setChatTrip] = useState({ origin: '', destination: '' });
@@ -116,6 +119,7 @@ export default function App() {
   const askAboutTrip = useCallback((origin, destination) => {
     setChatTrip({ origin, destination });
     setActiveTab('chat');
+    setMobileView('chat');
   }, []);
   const selectedReport = selectedZone && reports.find(r => r.name === selectedZone.name);
   const selectedPrediction = selectedReport?.flood_probability != null ? selectedReport : null;
@@ -149,16 +153,16 @@ export default function App() {
   ];
 
   return (
-    <div style={s.root}>
+    <div style={{ ...s.root, ...(isMobile ? s.rootMobile : {}) }}>
 
       {/* ── HEADER ── */}
-      <header style={s.header}>
+      <header style={{ ...s.header, ...(isMobile ? s.headerMobile : {}) }}>
         <div style={s.headerLeft}>
           <div style={s.logo}>
             <i className="ti ti-wave-sine" style={{ fontSize: 16, color: '#000' }} aria-hidden="true" />
           </div>
           <span style={s.appName}>FloodSafe</span>
-          <span style={s.badge('#1D9E75')}>NAIROBI</span>
+          {!isMobile && <span style={s.badge('#1D9E75')}>NAIROBI</span>}
           {(alerts.level === 'high' || alerts.level === 'medium') && (
             <span style={{ ...s.alertBadge, background: alertStatus.color + '20', color: alertStatus.color, border: `1px solid ${alertStatus.color}50` }}>
               <i className={`ti ${alertStatus.icon}`} style={{ fontSize: 11 }} aria-hidden="true" />
@@ -166,7 +170,7 @@ export default function App() {
             </span>
           )}
         </div>
-        <div style={s.headerRight}>
+        <div style={{ ...s.headerRight, ...(isMobile ? s.headerRightMobile : {}) }}>
           <span style={s.weatherItem}>
             <i className="ti ti-cloud-rain" style={{ fontSize: 14 }} aria-hidden="true" />
             {weather?.description || (weatherError ? 'Weather unavailable' : 'Loading...')}
@@ -175,38 +179,42 @@ export default function App() {
             <i className="ti ti-temperature" style={{ fontSize: 14 }} aria-hidden="true" />
             {formatReading(weather?.temperature_c, v => `${v.toFixed(0)}°C`)}
           </span>
-          <span style={s.weatherItem}>
-            <i className="ti ti-droplet" style={{ fontSize: 14 }} aria-hidden="true" />
-            {formatReading(weather?.humidity_pct, v => `${v}%`)}
-          </span>
-          <span style={s.weatherItem}>
-            <i className="ti ti-wind" style={{ fontSize: 14 }} aria-hidden="true" />
-            {formatReading(weather?.wind_kmh, v => `${v} km/h`)}
-          </span>
+          {!isMobile && (
+            <>
+              <span style={s.weatherItem}>
+                <i className="ti ti-droplet" style={{ fontSize: 14 }} aria-hidden="true" />
+                {formatReading(weather?.humidity_pct, v => `${v}%`)}
+              </span>
+              <span style={s.weatherItem}>
+                <i className="ti ti-wind" style={{ fontSize: 14 }} aria-hidden="true" />
+                {formatReading(weather?.wind_kmh, v => `${v} km/h`)}
+              </span>
+            </>
+          )}
           <span style={{ ...s.weatherItem, color: '#e8e8e8', fontWeight: 600 }}>
             <i className="ti ti-clock" style={{ fontSize: 14 }} aria-hidden="true" />
-            {formatTime(time)} EAT
+            {isMobile ? formatTime(time).slice(0, 5) : formatTime(time)} EAT
           </span>
-          <span style={{ ...s.weatherItem, color: '#555' }}>{formatDate(time)}</span>
+          {!isMobile && <span style={{ ...s.weatherItem, color: '#555' }}>{formatDate(time)}</span>}
         </div>
       </header>
 
       {/* ── BODY ── */}
-      <div style={s.body}>
+      <div style={{ ...s.body, ...(isMobile ? { position: 'relative' } : {}) }}>
 
         {/* ── SIDEBAR ── */}
-        <aside style={s.sidebar}>
+        <aside style={isMobile ? { ...s.sidebar, ...s.sidebarMobile, display: mobileView === 'map' ? 'none' : 'flex' } : s.sidebar}>
           <div style={{ overflowY: 'auto', flex: 1, padding: '14px 14px 0' }}>
 
-            {/* Tab switcher */}
-            <div style={s.tabs}>
+            {/* Tab switcher (phones use the bottom bar instead) */}
+            {!isMobile && <div style={s.tabs}>
               {[['route', 'ti-route', 'Route Check'], ['chat', 'ti-message-circle', 'AI Chat']].map(([id, icon, label]) => (
                 <button key={id} onClick={() => setActiveTab(id)}
                   style={{ ...s.tab, ...(activeTab === id ? s.tabActive : {}) }}>
                   <i className={`ti ${icon}`} style={{ fontSize: 13 }} aria-hidden="true" /> {label}
                 </button>
               ))}
-            </div>
+            </div>}
 
             {/* ── ROUTE CHECK TAB ── (kept mounted so the trip survives switching tabs) */}
             <div style={{ display: activeTab === 'route' ? 'block' : 'none' }}>
@@ -304,13 +312,13 @@ export default function App() {
 
           {/* Zone detail overlay */}
           {selectedZone && (
-            <div style={s.zonePanel(zoneColor(selectedZone.risk))}>
+            <div style={{ ...s.zonePanel(zoneColor(selectedZone.risk)), ...(isMobile ? s.zonePanelMobile : {}) }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                 <span style={{ fontWeight: 700, fontSize: 13 }}>{selectedZone.name}</span>
                 <span style={{ marginLeft: 'auto', background: zoneColor(selectedZone.risk) + '20', color: zoneColor(selectedZone.risk), border: `1px solid ${zoneColor(selectedZone.risk)}50`, fontSize: 10, padding: '2px 7px', borderRadius: 3, fontWeight: 700 }}>
                   {selectedZone.risk === 'documented' ? 'FLOODED BEFORE' : selectedZone.risk?.toUpperCase()}
                 </span>
-                <button onClick={() => setSelectedZone(null)} style={{ background: 'none', border: 'none', color: '#555', cursor: 'pointer', fontSize: 18, lineHeight: 1 }}>
+                <button onClick={() => setSelectedZone(null)} aria-label="Close zone details" style={{ background: 'none', border: 'none', color: '#555', cursor: 'pointer', fontSize: 18, lineHeight: 1, padding: isMobile ? 8 : 0, margin: isMobile ? -8 : 0 }}>
                   <i className="ti ti-x" style={{ fontSize: 14 }} aria-hidden="true" />
                 </button>
               </div>
@@ -369,11 +377,29 @@ export default function App() {
           {!selectedZone && (
             <div style={s.mapHint}>
               <i className="ti ti-hand-click" style={{ fontSize: 13 }} aria-hidden="true" />
-              Click any zone for details
+              {isMobile ? 'Tap' : 'Click'} any zone for details
             </div>
           )}
         </main>
       </div>
+
+      {/* ── PHONE NAVIGATION ── */}
+      {isMobile && (
+        <nav style={s.bottomNav} aria-label="Views">
+          {[['map', 'ti-map', 'Map'], ['route', 'ti-route', 'Route'], ['chat', 'ti-message-circle', 'AI Chat']].map(([id, icon, label]) => {
+            const current = mobileView === id;
+            return (
+              <button key={id} aria-current={current ? 'page' : undefined}
+                onClick={() => { setMobileView(id); if (id !== 'map') setActiveTab(id); }}
+                style={{ ...s.navButton, ...(current ? s.navButtonActive : {}) }}>
+                <i className={`ti ${icon}`} style={{ fontSize: 20 }} aria-hidden="true" />
+                {label}
+                {id === 'map' && routePlan && !current && <span style={s.navDot} aria-label="route shown on map" />}
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       {/* ── ALERTS TICKER ── */}
       <footer style={s.ticker}>
@@ -382,9 +408,9 @@ export default function App() {
           {alertStatus.label}
         </span>
         <div style={{ flex: 1, overflow: 'hidden' }} role="status" aria-live="polite">
-          <span style={{ fontSize: 12, color: '#aaa', opacity: alertVisible ? 1 : 0, transition: 'opacity 0.4s', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ fontSize: isMobile ? 11 : 12, color: '#aaa', opacity: alertVisible ? 1 : 0, transition: 'opacity 0.4s', display: 'flex', alignItems: 'center', gap: 6 }}>
             <i className={`ti ${currentAlertStyle.icon}`} style={{ fontSize: 12, color: currentAlertStyle.color, flexShrink: 0 }} aria-hidden="true" />
-            {currentAlert.text}
+            <span style={isMobile ? s.twoLines : undefined}>{currentAlert.text}</span>
           </span>
         </div>
       </footer>
@@ -395,6 +421,16 @@ export default function App() {
 
 // ── Styles ──
 const s = {
+  rootMobile: { height: '100dvh' },
+  twoLines: { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' },
+  headerMobile: { gap: 8, padding: '8px 12px' },
+  headerRightMobile: { gap: 10, fontSize: 11, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' },
+  sidebarMobile: { position: 'absolute', inset: 0, width: '100%', zIndex: 1100, borderRight: 'none' },
+  zonePanelMobile: { top: 'auto', left: 8, right: 8, bottom: 8, width: 'auto', maxHeight: '60%' },
+  bottomNav: { display: 'flex', background: '#111', borderTop: '1px solid #1e1e1e', flexShrink: 0 },
+  navButton: { position: 'relative', flex: 1, minHeight: 56, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, background: 'none', border: 'none', borderTop: '2px solid transparent', color: '#666', fontSize: 11, cursor: 'pointer' },
+  navButtonActive: { color: '#e8e8e8', borderTop: '2px solid #EF9F27' },
+  navDot: { position: 'absolute', top: 10, left: 'calc(50% + 10px)', width: 7, height: 7, borderRadius: '50%', background: '#1D9E75' },
   root: { display: 'flex', flexDirection: 'column', height: '100vh', background: '#0a0a0a', color: '#e8e8e8', fontFamily: "'IBM Plex Mono', 'Courier New', monospace", fontSize: 13 },
   header: { display: 'flex', alignItems: 'center', gap: 12, padding: '8px 16px', background: '#111', borderBottom: '1px solid #1e1e1e', flexShrink: 0 },
   headerLeft: { display: 'flex', alignItems: 'center', gap: 8 },
@@ -412,6 +448,6 @@ const s = {
   sectionLabel: { fontSize: 10, color: '#555', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 8 },
   zonePanel: color => ({ position: 'absolute', top: 16, right: 16, width: 250, background: 'rgba(17,17,17,0.95)', backdropFilter: 'blur(8px)', border: `1px solid ${color}40`, borderRadius: 10, padding: 14, zIndex: 1000, maxHeight: 'calc(100% - 32px)', overflowY: 'auto', boxSizing: 'border-box' }),
   mapHint: { position: 'absolute', bottom: 20, left: 16, background: 'rgba(17,17,17,0.85)', backdropFilter: 'blur(4px)', border: '1px solid #2a2a2a', borderRadius: 6, padding: '6px 10px', fontSize: 11, color: '#555', zIndex: 900, display: 'flex', alignItems: 'center', gap: 6 },
-  ticker: { background: '#0d0d0d', borderTop: '1px solid #1e1e1e', padding: '7px 16px', display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 },
+  ticker: { background: '#0d0d0d', borderTop: '1px solid #1e1e1e', padding: '7px 12px', display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 },
   tickerBadge: bg => ({ background: bg, color: '#fff', fontSize: 10, padding: '2px 8px', borderRadius: 3, fontWeight: 700, letterSpacing: 1, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4 }),
 };
