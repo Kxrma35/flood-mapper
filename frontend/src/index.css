@@ -21,3 +21,9 @@ html, body, #root {
 input, button { font-family: inherit; }
 /* Each pixel of the flood-depth layer is a modelled 100 m cell; keep the cells visible. */
 .hazard-layer { image-rendering: pixelated; }
+
+/* Phones zoom into text boxes smaller than 16px; keep them at 16px on small screens. */
+@media (max-width: 768px) {
+  input, textarea, select { font-size: 16px !important; }
+  .leaflet-control-attribution { font-size: 9px; }
+}
